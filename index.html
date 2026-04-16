@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <title>SHOP 2 - LOGIN FIX</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        :root { --bg: #0a0a12; --card: #12121f; --cyan: #00f2ff; --gold: #ffcc00; }
+        body { background: var(--bg); color: white; font-family: sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+        .box { background: var(--card); padding: 25px; border-radius: 15px; border: 1px solid #222; width: 90%; max-width: 380px; }
+        input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #333; background: #000; color: #fff; box-sizing: border-box; outline: none; }
+        button { border: none; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; background: var(--cyan); color: #000; margin-top: 10px; }
+        .balance { color: var(--gold); font-size: 24px; font-weight: bold; text-align: center; margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+<div class="box" id="main">
+    <div id="auth">
+        <h2 style="text-align:center; color:var(--cyan)">SHOP 2</h2>
+        <input type="text" id="u" placeholder="Tên đăng nhập...">
+        <input type="password" id="p" placeholder="Mật khẩu...">
+        <button onclick="login()">ĐĂNG NHẬP</button>
+    </div>
+
+    <div id="shop" style="display:none;">
+        <div style="display:flex; justify-content:space-between">
+            <span id="un" style="color:var(--cyan)"></span>
+            <span onclick="location.reload()" style="cursor:pointer; color:#555">[Thoát]</span>
+        </div>
+        <div class="balance"><span id="bal">0</span> VNĐ</div>
+        <div style="border-top:1px solid #333; padding-top:10px;">
+            <button style="background:linear-gradient(90deg,#00f2ff,#007aff); color:#fff" onclick="buy('tuan', 10000)">MUA TUẦN (10K)</button>
+            <button style="background:linear-gradient(90deg,#00f2ff,#007aff); color:#fff" onclick="buy('thang', 30000)">MUA THÁNG (30K)</button>
+        </div>
+        <div id="logs" style="margin-top:15px; font-size:12px;"></div>
+    </div>
+</div>
+
+<script>
+    const config = { apiKey: "AIzaSyBk6R1TDZeAxh37JQLgL_6Wl0v8m8Sg0", databaseURL: "https://shopctv-61f96-default-rtdb.asia-southeast1.firebasedatabase.app/" };
+    firebase.initializeApp(config);
+    const db = firebase.database();
+
+    function login() {
+        const u = document.getElementById('u').value.trim().toLowerCase();
+        const p = document.getElementById('p').value.trim();
+        if(!u || !p) return;
+
+        // Kiểm tra chính xác đường dẫn users_shop2
+        db.ref('users_shop2/' + u).once('value', s => {
+            const d = s.val();
+            if(d && d.password === p) {
+                document.getElementById('auth').style.display='none';
+                document.getElementById('shop').style.display='block';
+                document.getElementById('un').innerText = u;
+                
+                db.ref('users_shop2/'+u+'/balance').on('value', sv => {
+                    document.getElementById('bal').innerText = (sv.val()||0).toLocaleString();
+                });
+
+                db.ref('history_keys/'+u).on('value', sk => {
+                    const l = document.getElementById('logs'); l.innerHTML = "<b>KEY ĐÃ MUA:</b><br>";
+                    sk.forEach(c => { if(c.val().shop === 'users_shop2') l.innerHTML += `<div>${c.val().time}: ${c.val().key}</div>`; });
+                });
+                window.curU = u;
+            } else {
+                alert("Tài khoản hoặc mật khẩu không đúng!");
+            }
+        });
+    }
+
+    function buy(path, price) {
+        db.ref('users_shop2/'+window.curU+'/balance').once('value', s => {
+            const b = s.val()||0;
+            if(b < price) return alert("Hết tiền!");
+            db.ref('keys/shop2/'+path).limitToFirst(1).once('value', k => {
+                if(!k.val()) return alert("Hết key!");
+                const kid = Object.keys(k.val())[0], kv = k.val()[kid];
+                let up = {};
+                up['users_shop2/'+window.curU+'/balance'] = b - price;
+                up['keys/shop2/'+path+'/'+kid] = null;
+                db.ref().update(up).then(() => {
+                    db.ref('history_keys/'+window.curU).push({key:kv, time:new Date().toLocaleTimeString(), shop:'users_shop2'});
+                    alert("Mua thành công!");
+                });
+            });
+        });
+    }
+</script>
+</body>
+</html>
